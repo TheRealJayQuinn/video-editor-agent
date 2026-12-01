@@ -17,6 +17,7 @@ import json
 import os
 from pathlib import Path
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -28,11 +29,10 @@ LESSONS = SKILLS / "skill-refine" / "LESSONS.md"
 EXECUTOR = ["claude", "-p", "--dangerously-skip-permissions", "--output-format", "stream-json", "--verbose"]
 QA = ["npm", "--prefix", str(PACK / "tools" / "video-qa"), "run", "qa:video", "--", "--video", "{video}"]
 PROMPT = """{request}
-
-Source footage: {source}
-Write every deliverable render into {out} and nothing else there.
-This is an unattended probe run: do not publish to a review canvas, do not ask questions,
-and finish with the render on disk."""
+{source}
+Write every deliverable into {out} and nothing else there.
+This is an unattended probe run: do not publish or post anything, do not ask questions,
+and finish with the deliverable on disk."""
 
 
 def load(run):
@@ -44,7 +44,20 @@ def save(run, data):
 
 
 def fill(argv, **values):
-    return [arg.format(**values) for arg in argv]
+    """Replace only the known placeholders, so JSON braces in a scorer prompt survive."""
+    for key, value in values.items():
+        argv = [arg.replace("{" + key + "}", value) for arg in argv]
+    return argv
+
+
+def skills_of(data):
+    return Path(data["skills"])
+
+
+def ledger(data):
+    """The pack's own ledger is public; any other skills folder keeps its lessons beside it."""
+    skills = skills_of(data)
+    return LESSONS if skills == SKILLS else skills / "REFINE-LESSONS.md"
 
 
 def labels(data):
@@ -57,51 +70,86 @@ def cmd_init(args):
         sys.exit("refuse: the run directory holds media; put it in the projects directory")
     if (run / "run.json").exists():
         sys.exit(f"refuse: {run} already holds a run")
+    skills = Path(args.skills).resolve() if args.skills else SKILLS
+    if "synced" in skills.parts:
+        sys.exit("refuse: a synced skills folder is overwritten from claude.ai; copy it to a "
+                 "working folder and point --skills there")
+    if not skills.is_dir():
+        sys.exit(f"no skills folder at {skills}")
     task = json.loads(Path(args.task).read_text(encoding="utf-8"))
-    for key in ("id", "request", "source"):
+    for key in ("id", "request"):
         if not task.get(key):
             sys.exit(f"task file needs `{key}`")
-    data = {"task": task, "k": args.k, "skills": str(SKILLS), "probes": {}, "adopted": None}
+    data = {"task": task, "k": args.k, "skills": str(skills), "probes": {}, "adopted": None}
     for label in labels(data):
-        shutil.copytree(SKILLS, run / label / "skills", symlinks=True)
+        shutil.copytree(skills, run / label / "skills", symlinks=True)
         if label != "base":
             (run / label / "NOTES.md").write_text(
                 "# Edits in this candidate\n\nFor each edit: the file, the change, and the moment "
-                "in a render, QA report or reviewer note that motivated it.\n", encoding="utf-8")
+                "in a deliverable, QA report, score or reviewer note that motivated it.\n", encoding="utf-8")
     save(run, data)
     print(f"Edit the skills under {run}/cand-*/skills/, record why in each NOTES.md, then probe.")
 
 
-def workspace(run, label):
-    """A pack checkout whose .claude/skills is the candidate and everything else is shared."""
-    ws = run / label / "ws"
+def workspace(data, run, label, name="ws"):
+    """A folder whose .claude/skills is this harness. For the pack's own skills the rest of the
+    pack (tools, scripts, CLAUDE.md) is linked in, because those skills call into it."""
+    ws = run / label / name
     if ws.exists():
         shutil.rmtree(ws)
     shutil.copytree(run / label / "skills", ws / ".claude" / "skills", symlinks=True)
-    for entry in PACK.iterdir():
-        if entry.name not in (".claude", ".git"):
-            (ws / entry.name).symlink_to(entry)
+    if skills_of(data) == SKILLS:
+        for entry in PACK.iterdir():
+            if entry.name not in (".claude", ".git"):
+                (ws / entry.name).symlink_to(entry)
     return ws
+
+
+def score_of(stdout):
+    """The last {"score": ...} object in a scorer's reply, unwrapping `claude -p` JSON output."""
+    text = stdout
+    try:
+        wrapped = json.loads(stdout)
+        if isinstance(wrapped, dict) and isinstance(wrapped.get("result"), str):
+            text = wrapped["result"]
+    except ValueError:
+        pass
+    for match in reversed(re.findall(r"\{[^{}]*\"score\"[^{}]*\}", text)):
+        try:
+            return json.loads(match)
+        except ValueError:
+            continue
+    return {}
 
 
 def probe_one(run, data, label):
     task = data["task"]
-    ws = workspace(run, label)
+    ws = workspace(data, run, label)
     out = run / label / "out"
     if out.exists():
         shutil.rmtree(out)
     out.mkdir()
-    values = {"source": task["source"], "out": str(out), "ws": str(ws)}
+    values = {"source": task.get("source", ""), "out": str(out), "ws": str(ws)}
     env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
     started = time.monotonic()
     with (run / label / "trajectory.jsonl").open("w") as stdout, (run / label / "stderr.log").open("w") as stderr:
         result = subprocess.run(fill(task.get("executor", EXECUTOR), **values), cwd=ws, env=env,
-                                input=PROMPT.format(request=task["request"], **values),
+                                input=PROMPT.format(request=task["request"], out=out,
+                                                    source=f"\nSource: {values['source']}\n" if values["source"] else ""),
                                 stdout=stdout, stderr=stderr, text=True,
                                 timeout=task.get("timeout_s", 3600))
     record = {"rc": result.returncode, "wall_s": round(time.monotonic() - started, 1),
               "cost_usd": trajectory_cost(run / label / "trajectory.jsonl"), "renders": []}
     for video in sorted(out.glob(task.get("deliverable_glob", "*.mp4"))):
+        if "score" in task:
+            # Scored from the BASE skills, so a candidate cannot win by editing its own judge.
+            reply = subprocess.run(fill(task["score"], file=str(video)), cwd=run / "base" / "scorer", env=env,
+                                   capture_output=True, text=True, timeout=task.get("timeout_s", 3600))
+            score = score_of(reply.stdout)
+            record["renders"].append({"file": video.name, "qa_rc": reply.returncode,
+                                      "score": score.get("score"),
+                                      "verdict": str(score.get("verdict", "NO_SCORE")), "issues": {}})
+            continue
         qa = subprocess.run(fill(task.get("qa", QA), video=str(video)), cwd=out, env=env,
                             capture_output=True, text=True)
         report = out / "_qa" / video.stem / "qa-report.json"
@@ -128,12 +176,18 @@ def cmd_probe(args):
     run = Path(args.run).resolve()
     data = load(run)
     todo = args.only or labels(data)
+    if "score" in data["task"]:
+        workspace(data, run, "base", "scorer")
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         for label, record in pool.map(lambda l: probe_one(run, data, l), todo):
             data["probes"][label] = record
             save(run, data)
-            verdicts = ", ".join(r["verdict"] for r in record["renders"]) or "no render"
+            verdicts = ", ".join(shown(r) for r in record["renders"]) or "no deliverable"
             print(f"{label}: rc={record['rc']} {record['wall_s']}s ${record['cost_usd']:.2f} -> {verdicts}")
+
+
+def shown(render):
+    return render["verdict"] if render.get("score") is None else f"{render['score']}/100 {render['verdict']}"
 
 
 def cmd_compare(args):
@@ -146,19 +200,19 @@ def cmd_compare(args):
     (run / "compare" / "key.json").write_text(json.dumps(key, indent=2) + "\n", encoding="utf-8")
     data["blind"] = key
     save(run, data)
-    print("Blind ids. Watch each render before you read the numbers; do not open key.json.\n")
+    print("Blind ids. Read or watch each deliverable before you read the numbers; do not open key.json.\n")
     for anon, label in key.items():
         record = data["probes"][label]
         print(f"{anon}: rc={record['rc']} {record['wall_s']}s ${record['cost_usd']:.2f}")
-        shown = run / "compare" / anon
-        if shown.is_symlink():
-            shown.unlink()
-        shown.symlink_to(run / label / "out")  # the printed path must not name the label
+        path = run / "compare" / anon
+        if path.is_symlink():
+            path.unlink()
+        path.symlink_to(run / label / "out")  # the printed path must not name the label
         for render in record["renders"]:
             issues = " ".join(f"{k}={v}" for k, v in render["issues"].items() if v) or "none"
-            print(f"   {shown / render['file']}  {render['verdict']}  issues: {issues}")
+            print(f"   {path / render['file']}  {shown(render)}  issues: {issues}")
         if not record["renders"]:
-            print("   no render")
+            print("   no deliverable")
 
 
 def cmd_adopt(args):
@@ -179,17 +233,19 @@ def cmd_adopt(args):
         # One patch file, so git applies every pick or none of them.
         patch = run / "compare" / "adopt.patch"
         patch.write_text("".join(diffs), encoding="utf-8")
-        applied = subprocess.run(["git", "apply", "-p3", "--directory=.claude/skills", str(patch)],
-                                 cwd=PACK, capture_output=True, text=True)
+        # The ceiling stops git from finding an enclosing repo, which would re-root the paths.
+        applied = subprocess.run(["git", "apply", "-p3", str(patch)], cwd=skills_of(data),
+                                 env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(skills_of(data).parent)),
+                                 capture_output=True, text=True)
         if applied.returncode:
             sys.exit(f"the picks did not apply cleanly; nothing changed or recorded.\n{applied.stderr}")
     data["adopted"] = {"picks": picks, **lesson}
     save(run, data)
     entry = (f"\n## {date.today().isoformat()} · {data['task']['id']} · adopted {', '.join(picks)}\n"
              f"- cue: {lesson['cue']}\n- lesson: {lesson['lesson']}\n- evidence: {lesson['evidence']}\n")
-    with LESSONS.open("a", encoding="utf-8") as stream:
+    with ledger(data).open("a", encoding="utf-8") as stream:
         stream.write(entry)
-    print(f"Adopted {', '.join(picks)}. Lesson appended to {LESSONS.relative_to(PACK)}. Review `git diff`.")
+    print(f"Adopted {', '.join(picks)} into {skills_of(data)}. Lesson appended to {ledger(data)}.")
 
 
 def main(argv=None):
@@ -199,6 +255,7 @@ def main(argv=None):
     p.add_argument("run")
     p.add_argument("--task", required=True)
     p.add_argument("--k", type=int, default=2)
+    p.add_argument("--skills", help="skills folder to refine (default: this pack's .claude/skills)")
     p = sub.add_parser("probe")
     p.add_argument("run")
     p.add_argument("--only", nargs="+")

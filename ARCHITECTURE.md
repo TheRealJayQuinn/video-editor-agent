@@ -33,7 +33,8 @@ every real edit without ever carrying the edit's private details.
   video-qa/                # the 4-layer QA procedure (what tools/video-qa automates)
   video-review-canvas/     # here.now review page + timeline-comment readback
   capcut-export/           # layered export to a CapCut draft (WIP)
-  skill-refine/            # blind Propose-Probe-Compose test of a skill change (Harness2) + LESSONS.md
+  skill-refine/            # blind Propose-Probe-Compose test of a skill change (Harness2) + LESSONS.md;
+                           #   --skills refines any folder, `score` judges text deliverables
 tools/video-qa/            # the QA ENGINE: a standalone node package (tsx/zod), own package.json
   cli/qa-video.ts          #   4-layer run: --manifest | --lane hyperframes --edl … | --video
   cli/inspect-video.ts     #   Layer-4 inspection packet for one window

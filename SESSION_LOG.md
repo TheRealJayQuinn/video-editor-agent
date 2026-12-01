@@ -474,3 +474,9 @@ executor inside a working-folder layout.
 
 Lessons: blind ids leak through printed paths unless renders are shown through neutral
 links; `git apply` given several patch files is not all-or-none, one concatenated patch is.
+
+Follow-up: `refine.py init --skills <dir>` refines any skills folder, and a `score` command in
+task.json judges text deliverables (for example a ship-check skill) from the BASE skills so a
+candidate cannot edit its own judge. Lessons for outside folders stay in that folder. Synced
+claude.ai folders are refused. Lesson: `git apply` run inside a subfolder of a repo re-roots
+patch paths at the repo root; a GIT_CEILING_DIRECTORIES fence keeps them relative.

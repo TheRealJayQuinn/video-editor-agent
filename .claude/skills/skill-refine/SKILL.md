@@ -1,14 +1,15 @@
 ---
 name: skill-refine
 description: >-
-  Test a change to this pack's editing skills before folding it in, with a blind
+  Test a change to this pack's editing skills, or any other skills folder (content-writing
+  skills included, scored by the user's own judge skill), before folding it in, with a blind
   Propose-Probe-Compose loop adapted from Harness2 (arXiv 2610.14224): copy the skills,
   write 1-3 candidate edits, run the SAME edit request once per candidate in an isolated
   headless Claude Code workspace, QA every render, pick the best one blind, apply its diff,
   and log a transferable lesson. Use when a reviewer note, a QA failure or a SESSION_LOG
   lesson points at a skill and the fix is not obviously right, or on "improve the skills",
   "test this skill change", "which version of the skill works better", "A/B the skill",
-  "run harness2 on the skills". NOT for fixing one delivered edit (video-edit-pipeline
+  "run harness2 on the skills", "improve my content skills". NOT for fixing one delivered edit (video-edit-pipeline
   revision round) or for a skill change the reviewer already dictated word for word.
 ---
 
@@ -53,8 +54,9 @@ the QA report, the frame. Write `task.json` in the media project (never in this 
 }
 ```
 
-Optional keys: `executor` (argv; `{ws}`, `{out}`, `{source}` are filled in, the prompt
-arrives on stdin) and `qa` (argv with `{video}`). The defaults are headless Claude Code and
+`source` is optional. Other optional keys: `executor` (argv; `{ws}`, `{out}`, `{source}` are
+filled in, the prompt arrives on stdin), `qa` (argv with `{video}`) and `score` (argv with
+`{file}`, see "Text skills" below). The defaults are headless Claude Code and
 `qa:video --video`.
 
 ### 2. Propose
@@ -132,6 +134,39 @@ records which idea failed. Then:
 2. Run `bash scripts/test.sh` and `bash scripts/scrub-check.sh`.
 3. Keep the lesson generic: process, never the client, the reviewer, a fee or a path.
 4. Add a SESSION_LOG.md entry with the run id and what changed.
+
+## Text skills and other skills folders
+
+`init --skills <dir>` refines any folder of skills, for example a set of content-writing skills.
+Three differences from the video default:
+
+1. **Copy synced skills first.** A folder under `~/.claude/skills/synced/` is overwritten
+   from claude.ai, so `init` refuses it. Copy the folder to a working location, refine the
+   copy, then re-upload each changed SKILL.md to claude.ai so chat uses the winner.
+2. **Score with a judge skill, not video-qa.** Add a `score` command to `task.json`. It runs
+   once per deliverable from a workspace holding the BASE skills, so a candidate that edits
+   the judge cannot grade itself. The reply must end with a JSON line holding `score`:
+
+   ```json
+   {
+     "id": "reel-script-60s",
+     "request": "Use the <writer> skill to write a 60-second reel script on <topic>. Save the script as script.md.",
+     "deliverable_glob": "*.md",
+     "score": ["claude", "-p", "--output-format", "json", "--dangerously-skip-permissions",
+               "Load the <judge> skill and act as the separate reviewer. Score the draft at {file}. End with one line of JSON: {\"score\": <0-100>, \"verdict\": \"SHIP\" or \"BACK\"}."]
+   }
+   ```
+
+   MASTER_CONTEXT.md names the user's actual writer and judge skills and their folder.
+
+   `compare` then lists each draft as `96/100 SHIP` or `70/100 BACK`. Read the drafts before
+   the numbers; the score breaks ties.
+3. **Lessons stay private.** For any folder other than this pack's, `adopt` appends to
+   `REFINE-LESSONS.md` inside that folder, never to this public repo.
+
+Skills that read connectors (a content board, Drive) need the same connectors in the headless
+probe session. If a probe's `stderr.log` shows a missing connector, the scores for every
+harness lose the same check, so the comparison stays fair, but say so when you report.
 
 ## Sequential refinement
 
