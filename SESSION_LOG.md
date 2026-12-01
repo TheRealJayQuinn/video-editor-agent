@@ -460,3 +460,17 @@ five skill validations. Rechecked whitespace and public-repository hygiene befor
 committing. Media, credentials, local review storage and personal configuration
 remain ignored. No architecture or implementation changes were needed for this
 publication step.
+
+## 2026-12-01 — skill-refine: Harness2 loop for the skills
+
+Adapted Harness2 (recursive agent harnessing, arXiv 2610.14224) to this pack. New
+`skill-refine` skill and `tools/skill-refine/refine.py`: init copies `.claude/skills` into a
+base and K candidates, probe runs the same edit request once per candidate in an isolated
+headless Claude Code workspace and QAs each render, compare shuffles probes behind anonymous
+ids, adopt applies the winning diff as one all-or-none patch and appends a cue/lesson/evidence
+entry to `.claude/skills/skill-refine/LESSONS.md`. Offline tests use a fake executor and fake
+QA. No paid probe has run yet; the first real run will be the true test of the headless
+executor inside a working-folder layout.
+
+Lessons: blind ids leak through printed paths unless renders are shown through neutral
+links; `git apply` given several patch files is not all-or-none, one concatenated patch is.

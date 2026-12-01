@@ -97,4 +97,6 @@ Append a short dated entry to **SESSION_LOG.md**: what was edited/decided/shippe
 which skills were touched, and any lesson worth keeping. If a skill's process changed,
 update the skill file itself, not just the log. When the reviewer signs off a final after
 giving significant feedback, fold the process change into the skill that produced the work.
+When the right skill change is not obvious, test candidates with the **`skill-refine`** skill
+before folding one in (it runs paid edits; state the cost first).
 Update **ARCHITECTURE.md** when the repo's shape changes (a new skill, tool, or convention).

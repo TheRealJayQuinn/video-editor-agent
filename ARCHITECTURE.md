@@ -33,6 +33,7 @@ every real edit without ever carrying the edit's private details.
   video-qa/                # the 4-layer QA procedure (what tools/video-qa automates)
   video-review-canvas/     # here.now review page + timeline-comment readback
   capcut-export/           # layered export to a CapCut draft (WIP)
+  skill-refine/            # blind Propose-Probe-Compose test of a skill change (Harness2) + LESSONS.md
 tools/video-qa/            # the QA ENGINE: a standalone node package (tsx/zod), own package.json
   cli/qa-video.ts          #   4-layer run: --manifest | --lane hyperframes --edl … | --video
   cli/inspect-video.ts     #   Layer-4 inspection packet for one window
@@ -46,6 +47,10 @@ tools/editor/              # Python stdlib project state, stage resume and foota
   project.py              #   hashed receipts, stale-state detection, locks, immutable render versions
   catalog.py              #   probe, thumbnails, sidecar/local transcription and content IDs
   tests/                  #   state, failure, cache, media and review-import regressions
+tools/skill-refine/        # stdlib plumbing for skill-refine
+  refine.py               #   init/probe/compare/adopt: candidate skill copies, isolated headless runs,
+                          #   QA per render, shuffled ids, all-or-none diff apply, lesson ledger
+  tests/                  #   offline loop with a fake executor and fake QA
 scripts/
   setup.sh                # idempotent local setup + optional relative skill symlinks
   check-setup.sh           # offline lane-aware doctor; never downloads through npx
@@ -89,6 +94,12 @@ SETUP.md                   # every tool + API with a CHECK and a FIX
   (generated).
 
 The specialist skills are also independently invocable for narrowly scoped requests.
+
+`skill-refine` sits outside the edit loop. It tests a proposed skill change on one real edit:
+each candidate skill set runs the same request in its own headless workspace, renders are QA'd
+and compared under shuffled ids, and only the winner's diff reaches `.claude/skills`. Adopted
+lessons accumulate in `.claude/skills/skill-refine/LESSONS.md`. Run directories hold media and
+live in the projects directory.
 
 ## The QA engine (`tools/video-qa`)
 
