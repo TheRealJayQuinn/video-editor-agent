@@ -66,8 +66,9 @@ def labels(data):
 
 def cmd_init(args):
     run = Path(args.run).resolve()
-    if run.is_relative_to(PACK):
-        sys.exit("refuse: the run directory holds media; put it in the projects directory")
+    if run.is_relative_to(PACK) and subprocess.run(["git", "check-ignore", "-q", str(run)], cwd=PACK).returncode:
+        sys.exit("refuse: the run directory holds media; put it in the projects directory "
+                 "or a gitignored folder such as outputs/")
     if (run / "run.json").exists():
         sys.exit(f"refuse: {run} already holds a run")
     skills = Path(args.skills).resolve() if args.skills else SKILLS

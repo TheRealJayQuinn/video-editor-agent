@@ -79,9 +79,12 @@ class LoopTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             refine.main(["adopt", run, "--pick", anon, "--cue", "x", "--lesson", "x", "--evidence", "x"])
 
-    def test_run_inside_the_pack_is_refused(self):
+    def test_run_inside_the_pack_is_refused_unless_ignored(self):
         with self.assertRaises(SystemExit):
             refine.main(["init", str(self.pack / "outputs/r1"), "--task", str(self.task)])
+        (self.pack / ".gitignore").write_text("outputs/\n")
+        refine.main(["init", str(self.pack / "outputs/r1"), "--task", str(self.task), "--k", "1"])
+        self.assertTrue((self.pack / "outputs/r1/run.json").is_file())
 
     def test_adopt_requires_a_blind_compare(self):
         run = str(self.run_dir)
