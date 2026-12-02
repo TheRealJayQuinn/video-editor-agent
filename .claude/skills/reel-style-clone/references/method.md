@@ -216,6 +216,33 @@ Source: [duration] @ [resolution] [fps]. Analyzed [date].
   approximate level vs VO
 - mix arc: duck points, the drop, ending
 
+## INVARIANTS
+- the choices that must survive a new script, subject or brand: cut
+  density, the register system's switching condition, the once-per-video
+  trick's narrative slot, the long hold, the music drop
+- one line each, with WHY it carries the style ("final 2s reading hold:
+  the CTA lands here")
+- label each as OBSERVED (seen in the evidence) or INFERRED (your reading)
+
+## REPLACEABLE INPUTS
+- every slot the user's content fills: headline, caption lines, callout
+  text, B-roll subjects, screenshots, music, CTA
+- per text slot: max characters per line and max lines, measured from the
+  reference's longest instance at its type size
+- overflow rule: when copy exceeds a slot, split the beat or rewrite the
+  line; never shrink type below the reference size
+- missing-input rule: a slot with no supplied asset gets flagged, never
+  invented
+
+## PRESENTER SAFE AREA
+- face + gesture zone as frame percentages (e.g. "face: x 25–75%,
+  y 18–55%; hands: y 55–80% when gesturing"), measured from the contact
+  sheets
+- which devices may enter the zone (full-screen takeovers replace the
+  presenter) and which may not (captions, callouts, PiP)
+- return-to-face rule: after how long off-face, and on which lines (the
+  reference's claims, proof and CTA usually sit on face)
+
 ## BUILD DIRECTIVES
 (see §7)
 ```
@@ -245,6 +272,13 @@ Rules that make directives buildable:
 - Caption register per row follows the SYSTEM's condition, computed from
   that row's visual (face visible → register A, replaced → register B…).
 - SFX entries name the hit type and the exact word/cut it lands on.
+- **Honor every INVARIANT.** A row that breaks one says so in the row and
+  why (deliberate departure), same as an invented device.
+- **Check every on-screen string against its REPLACEABLE INPUTS limit**
+  before the row is final. Over the limit: split the beat or rewrite.
+- **Keep captions, callouts and PiP out of the PRESENTER SAFE AREA.** Only
+  a full-screen takeover row may cover the face, and the next row returns
+  to face within the reference's return-to-face window.
 - End with a handoff note: which build skill (branded-ad-edit for full
   motion graphics; reel-recut for banner+captions+pacing styles) and any
   assets the build needs collected (brand colors, screenshots, music gen).
