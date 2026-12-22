@@ -460,3 +460,16 @@ five skill validations. Rechecked whitespace and public-repository hygiene befor
 committing. Media, credentials, local review storage and personal configuration
 remain ignored. No architecture or implementation changes were needed for this
 publication step.
+
+## 2026-12-02 — reel-style-clone: invariants, slot limits, presenter safe area
+
+Reviewed OpenMotion's Motion.md format (open-source code-to-video app; macOS
+and Windows only, so not installable in a Linux container). Most of its
+sections already exist in this pack. Adopted three: INVARIANTS (what must
+survive a new script, labelled observed vs inferred), REPLACEABLE INPUTS
+(per-slot character limits, overflow and missing-input rules) and PRESENTER
+SAFE AREA (face/gesture zone, which devices may enter, return-to-face rule).
+Added them to the style-guide template and to the build-directive rules in
+`reel-style-clone/references/method.md`; the guide is now ten sections.
+Lesson: a style guide that only describes the reference breaks on the next
+script; it also needs the rules for what changes and what stays.

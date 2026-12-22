@@ -81,7 +81,10 @@ sequential. Prompts: §5.
 
 One synthesizer merges the reports into a single guide with exactly these
 sections — **PACING / CAPTIONS / GRAPHIC LANGUAGE / B-ROLL GRAMMAR / COLOR &
-GRADE / SOUND DESIGN / BUILD DIRECTIVES**. Sound design is written *as an
+GRADE / SOUND DESIGN / INVARIANTS / REPLACEABLE INPUTS / PRESENTER SAFE AREA /
+BUILD DIRECTIVES**. INVARIANTS say what must survive a new script; REPLACEABLE
+INPUTS give each text slot a character limit and an overflow rule; PRESENTER
+SAFE AREA keeps graphics off the face. Sound design is written *as an
 ElevenLabs music prompt* so it is directly generatable. Build directives are
 a per-line plan applying the style to the USER'S script: cut points, visuals,
 caption treatment, SFX hits — matching the reference's cuts-per-second
@@ -127,7 +130,7 @@ that actually clones the style. Full detail in
 
 Write into the project working directory (not into this skill):
 
-- `style-guide.md` — the seven-section guide (§6 template)
+- `style-guide.md` — the ten-section guide (§6 template)
 - `build-directives.md` or a table inside the guide — per-line plan for the
   user's script
 - `evidence/` — cuts list + cut PNGs, contact sheets, spectrogram, waveform,
