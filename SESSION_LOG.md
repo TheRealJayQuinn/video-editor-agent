@@ -473,3 +473,18 @@ Added them to the style-guide template and to the build-directive rules in
 `reel-style-clone/references/method.md`; the guide is now ten sections.
 Lesson: a style guide that only describes the reference breaks on the next
 script; it also needs the rules for what changes and what stays.
+
+## 2026-12-23 — Raw studio shoot split into 14 clips
+
+Cut 14 talking-head clips from a 1h51m multi-cam studio shoot whose camera
+files (28 to 40 GB) were too large to download whole. Read only the needed
+byte ranges over HTTP through a small local relay, synced each clip to the
+lav track by audio-envelope cross-correlation (re-synced per clip: drift was
+0.13 s over 67 min), cut retakes by phrase anchors on a full-shoot word
+transcript, trimmed pauses by energy VAD, and burned one-line captions.
+Uploaded via a Drive resumable session: open the session with an
+authenticated proxy call, then PUT the bytes straight from the container.
+Lessons: transcribe the whole shoot once and cut by timestamps; put gain
+before the compressor when the source is quiet (a -40 LUFS lav never hits a
+-20 dB threshold), then limit; a word whose start falls in a trimmed gap must
+map to the next kept piece or it drops from the captions.
